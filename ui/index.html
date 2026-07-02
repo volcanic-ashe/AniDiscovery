@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AniDiscovery</title>
+<style>
+  /* ── Tokens ── */
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --surface2: #21262d;
+    --border:   #30363d;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --cr:       #f47521;
+    --hd:       #00aeef;
+    --danger:   #da3633;
+    --radius:   8px;
+    --card-w:   160px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ── Top bar ── */
+  #topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  #topbar h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: var(--text);
+    margin-right: 6px;
+    white-space: nowrap;
+  }
+
+  #search {
+    flex: 1;
+    min-width: 180px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 7px 12px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  #search:focus { border-color: var(--muted); }
+  #search::placeholder { color: var(--muted); }
+
+  /* ── Refresh button ── */
+  #refresh-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 7px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+    transition: border-color .15s;
+  }
+  #refresh-btn:hover { border-color: var(--muted); }
+
+  /* ── Filter bar ── */
+  #filterbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 20px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  #filterbar span { color: var(--muted); font-size: 12px; margin-right: 2px; }
+
+  /* ── Custom dropdown ── */
+  .dd-wrap { position: relative; }
+
+  .dd-trigger {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 140px;
+    transition: border-color .15s;
+  }
+  .dd-trigger:hover { border-color: var(--muted); }
+  .dd-trigger .badge {
+    background: var(--border);
+    border-radius: 10px;
+    font-size: 11px;
+    padding: 1px 6px;
+    margin-left: auto;
+  }
+  .dd-trigger.include .badge { background: #1a4020; color: #4ade80; }
+  .dd-trigger.exclude .badge { background: #3d1515; color: #f87171; }
+
+  .dd-panel {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 200;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 220px;
+    max-height: 300px;
+    flex-direction: column;
+    box-shadow: 0 8px 24px #0008;
+  }
+  .dd-panel.open { display: flex; }
+
+  .dd-search {
+    margin: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 6px 10px;
+    font-size: 13px;
+    outline: none;
+  }
+  .dd-search::placeholder { color: var(--muted); }
+
+  .dd-list {
+    overflow-y: auto;
+    flex: 1;
+    padding: 4px 0;
+  }
+
+  .dd-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: background .1s;
+  }
+  .dd-item:hover { background: var(--surface2); }
+  .dd-item input { accent-color: var(--cr); cursor: pointer; }
+  .dd-item label { cursor: pointer; color: var(--text); font-size: 13px; }
+
+  .dd-footer {
+    border-top: 1px solid var(--border);
+    padding: 6px 12px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .dd-clear {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 2px 0;
+  }
+  .dd-clear:hover { color: var(--text); }
+
+  /* ── Grid ── */
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
+    gap: 16px;
+    padding: 20px;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    transition: transform .15s, box-shadow .15s;
+    border-bottom: 3px solid transparent;
+  }
+  @media (hover: hover) {
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px #0006;
+    }
+  }
+  .card.cr { border-bottom-color: var(--cr); }
+  .card.hd { border-bottom-color: var(--hd); }
+
+  .card-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2/3;
+    overflow: hidden;
+    background: var(--surface2);
+  }
+
+  .card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: filter .2s;
+  }
+  @media (hover: hover) {
+    .card:hover .card-img { filter: brightness(0.35) saturate(0.4); }
+  }
+  .card.tapped .card-img { filter: brightness(0.35) saturate(0.4); }
+
+  .card-img-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 28px;
+    transition: filter .2s;
+  }
+  @media (hover: hover) {
+    .card:hover .card-img-placeholder { filter: brightness(0.35); }
+  }
+  .card.tapped .card-img-placeholder { filter: brightness(0.35); }
+
+  .card-genres-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 10px 8px;
+    opacity: 0;
+    transition: opacity .2s;
+    overflow-y: auto;
+  }
+  @media (hover: hover) {
+    .card:hover .card-genres-overlay { opacity: 1; }
+  }
+  .card.tapped .card-genres-overlay { opacity: 1; }
+
+  .genre-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 3px 8px;
+    white-space: nowrap;
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .no-genres { color: var(--muted); font-size: 11px; }
+
+  .card-body {
+    padding: 8px 10px 10px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.35;
+  }
+  .card-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    align-self: flex-start;
+    margin-top: auto;
+  }
+  .badge-cr { background: #3d1f0a; color: var(--cr); }
+  .badge-hd { background: #09263d; color: var(--hd); }
+
+  /* ── Empty / loading states ── */
+  #status-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--muted);
+    padding: 60px 20px;
+    font-size: 15px;
+  }
+
+  /* ── Refresh modal ── */
+  #modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #0009;
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+  }
+  #modal-overlay.open { display: flex; }
+
+  #modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    width: 320px;
+    box-shadow: 0 16px 48px #000a;
+  }
+  #modal h2 { font-size: 17px; margin-bottom: 6px; }
+  #modal p  { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+
+  .modal-btn {
+    display: block;
+    width: 100%;
+    padding: 11px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    margin-bottom: 8px;
+    transition: border-color .15s, background .15s;
+  }
+  .modal-btn:last-child { margin-bottom: 0; }
+  .modal-btn:hover { border-color: var(--muted); background: var(--border); }
+  .modal-btn.all  { border-color: #4ade8033; }
+  .modal-btn.all:hover  { border-color: #4ade80; }
+  .modal-btn.cr   { border-color: #f4752133; }
+  .modal-btn.cr:hover   { border-color: var(--cr); }
+  .modal-btn.hd   { border-color: #00aeef33; }
+  .modal-btn.hd:hover   { border-color: var(--hd); }
+
+  #modal-cancel {
+    margin-top: 12px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+    width: 100%;
+    text-align: center;
+    padding: 4px;
+  }
+  #modal-cancel:hover { color: var(--text); }
+
+  /* ── Progress banner ── */
+  #progress-banner {
+    display: none;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 20px;
+    font-size: 13px;
+    color: var(--text);
+    align-items: center;
+    gap: 12px;
+  }
+  #progress-banner.visible { display: flex; }
+  #progress-bar-wrap {
+    flex: 1;
+    background: var(--surface2);
+    border-radius: 4px;
+    height: 6px;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    background: var(--cr);
+    border-radius: 4px;
+    transition: width .3s;
+    width: 0%;
+  }
+
+  /* ── Mobile responsive layout ── */
+  /* Compact topbar/filterbar on touch devices */
+  @media (hover: none) and (pointer: coarse) {
+    #topbar    { padding: 8px 12px; gap: 8px; }
+    #topbar h1 { font-size: 16px; }
+    #search    { min-width: 0; }
+    #filterbar { padding: 6px 12px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .dd-trigger { min-width: unset; font-size: 12px; padding: 6px 10px; }
+    .dd-panel   { width: 200px; }
+  }
+
+  /* Portrait: 2 columns */
+  @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+    #grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 12px;
+    }
+  }
+
+  /* Landscape: 3 columns */
+  @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+    #grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div id="topbar">
+  <h1>🎌 AniDiscovery</h1>
+  <input id="search" type="search" placeholder="Search titles…" autocomplete="off">
+
+  <!-- Genre Include -->
+  <div class="dd-wrap" id="dd-include-wrap">
+    <div class="dd-trigger include" id="dd-include-trigger" onclick="toggleDD('include')">
+      Genres: Include <span class="badge" id="badge-include">all</span>
+    </div>
+    <div class="dd-panel" id="dd-include-panel">
+      <input class="dd-search" placeholder="Filter…" oninput="filterDD('include', this.value)">
+      <div class="dd-list" id="dd-include-list"></div>
+      <div class="dd-footer">
+        <button class="dd-clear" onclick="clearDD('include')">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Genre Exclude -->
+  <div class="dd-wrap" id="dd-exclude-wrap">
+    <div class="dd-trigger exclude" id="dd-exclude-trigger" onclick="toggleDD('exclude')">
+      Genres: Exclude <span class="badge" id="badge-exclude">none</span>
+    </div>
+    <div class="dd-panel" id="dd-exclude-panel">
+      <input class="dd-search" placeholder="Filter…" oninput="filterDD('exclude', this.value)">
+      <div class="dd-list" id="dd-exclude-list"></div>
+      <div class="dd-footer">
+        <button class="dd-clear" onclick="clearDD('exclude')">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Language -->
+  <div class="dd-wrap" id="dd-lang-wrap">
+    <div class="dd-trigger" id="dd-lang-trigger" onclick="toggleDD('lang')">
+      Language <span class="badge" id="badge-lang">all</span>
+    </div>
+    <div class="dd-panel" id="dd-lang-panel">
+      <input class="dd-search" placeholder="Filter…" oninput="filterDD('lang', this.value)">
+      <div class="dd-list" id="dd-lang-list"></div>
+      <div class="dd-footer">
+        <button class="dd-clear" onclick="clearDD('lang')">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <button id="refresh-btn" onclick="openModal()">⟳ Refresh</button>
+</div>
+
+<!-- Progress banner -->
+<div id="progress-banner">
+  <span id="progress-label">Scraping…</span>
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+  <span id="progress-text">0 / 0</span>
+</div>
+
+<!-- Poster grid -->
+<div id="grid">
+  <div id="status-msg">Loading library…</div>
+</div>
+
+<!-- Refresh modal -->
+<div id="modal-overlay" onclick="maybeCloseModal(event)">
+  <div id="modal">
+    <h2>Refresh Library</h2>
+    <p>Choose which service to scrape. This may take several minutes.</p>
+    <button class="modal-btn all" onclick="startRefresh('all')">Full Refresh — Crunchyroll + HiDive</button>
+    <button class="modal-btn cr"  onclick="startRefresh('crunchyroll')">Crunchyroll Refresh</button>
+    <button class="modal-btn hd"  onclick="startRefresh('hidive')">HiDive Refresh</button>
+    <button id="modal-cancel" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const selected = { include: new Set(), exclude: new Set(), lang: new Set() };
+let allGenres = [], allLangs = [];
+let filterTimer = null;
+let pollTimer   = null;
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+async function boot() {
+  await loadMeta();
+  await loadAnime();
+  checkStatus();  // resume progress bar if scrape was already running
+}
+
+async function loadMeta() {
+  const res  = await fetch('/api/meta');
+  const data = await res.json();
+  allGenres = data.genres  || [];
+  allLangs  = data.languages || [];
+  populateDD('include', allGenres);
+  populateDD('exclude', allGenres);
+  populateDD('lang',    allLangs);
+}
+
+// ── Anime loading ─────────────────────────────────────────────────────────────
+async function loadAnime() {
+  const search = document.getElementById('search').value.trim();
+  const gi     = [...selected.include].join(',');
+  const ge     = [...selected.exclude].join(',');
+  const la     = [...selected.lang].join(',');
+  const params = new URLSearchParams({ search, genres_include: gi, genres_exclude: ge, languages: la });
+
+  const res  = await fetch(`/api/anime?${params}`);
+  const rows = await res.json();
+  renderGrid(rows);
+}
+
+function scheduleLoad() {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(loadAnime, 200);
+}
+
+// ── Grid rendering ────────────────────────────────────────────────────────────
+function renderGrid(rows) {
+  const grid = document.getElementById('grid');
+  if (!rows.length) {
+    grid.innerHTML = '<div id="status-msg">No results.</div>';
+    return;
+  }
+  grid.innerHTML = rows.map(row => {
+    const svc   = row.service === 'crunchyroll' ? 'cr' : 'hd';
+    const label = row.service === 'crunchyroll' ? 'Crunchyroll' : 'HiDive';
+    const img   = row.poster_url
+      ? `<img class="card-img" src="${esc(row.poster_url)}" alt="${esc(row.title)}" loading="lazy">`
+      : `<div class="card-img-placeholder">🎌</div>`;
+    const genres = (row.genres || '').split(',').map(g => g.trim()).filter(Boolean);
+    const pills  = genres.length
+      ? genres.map(g => `<span class="genre-pill">${esc(g)}</span>`).join('')
+      : '<span class="no-genres">No genres</span>';
+    return `
+      <a class="card ${svc}" href="${esc(row.service_url)}" target="_blank" rel="noopener">
+        <div class="card-img-wrap">
+          ${img}
+          <div class="card-genres-overlay">${pills}</div>
+        </div>
+        <div class="card-body">
+          <div class="card-title">${esc(row.title)}</div>
+          <span class="card-badge badge-${svc}">${label}</span>
+        </div>
+      </a>`;
+  }).join('');
+}
+
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Dropdown logic ────────────────────────────────────────────────────────────
+function populateDD(key, items) {
+  const list = document.getElementById(`dd-${key}-list`);
+  list.innerHTML = items.map(item => `
+    <div class="dd-item" data-value="${esc(item)}">
+      <input type="checkbox" id="cb-${key}-${esc(item)}" value="${esc(item)}"
+             onchange="ddToggle('${key}', '${esc(item)}', this.checked)">
+      <label for="cb-${key}-${esc(item)}">${esc(item)}</label>
+    </div>`).join('');
+}
+
+function filterDD(key, q) {
+  q = q.toLowerCase();
+  document.querySelectorAll(`#dd-${key}-list .dd-item`).forEach(el => {
+    el.style.display = el.dataset.value.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function toggleDD(key) {
+  ['include','exclude','lang'].forEach(k => {
+    if (k !== key) document.getElementById(`dd-${k}-panel`).classList.remove('open');
+  });
+  document.getElementById(`dd-${key}-panel`).classList.toggle('open');
+}
+
+function ddToggle(key, value, checked) {
+  checked ? selected[key].add(value) : selected[key].delete(value);
+  updateBadge(key);
+  scheduleLoad();
+}
+
+function clearDD(key) {
+  selected[key].clear();
+  document.querySelectorAll(`#dd-${key}-list input`).forEach(cb => cb.checked = false);
+  updateBadge(key);
+  scheduleLoad();
+}
+
+function updateBadge(key) {
+  const badge = document.getElementById(`badge-${key}`);
+  const n     = selected[key].size;
+  if (key === 'include') badge.textContent = n ? n : 'all';
+  if (key === 'exclude') badge.textContent = n ? n : 'none';
+  if (key === 'lang')    badge.textContent = n ? n : 'all';
+}
+
+// Close dropdowns on outside click
+document.addEventListener('click', e => {
+  ['include','exclude','lang'].forEach(key => {
+    const wrap = document.getElementById(`dd-${key}-wrap`);
+    if (!wrap.contains(e.target)) {
+      document.getElementById(`dd-${key}-panel`).classList.remove('open');
+    }
+  });
+});
+
+// ── Mobile tap-to-reveal overlay ──────────────────────────────────────────────
+// On touch devices: first tap shows genre overlay, second tap follows the link.
+const isMobile = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+if (isMobile) {
+  const grid = document.getElementById('grid');
+
+  // Capture phase so we can preventDefault before the <a> fires
+  grid.addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    if (!card.classList.contains('tapped')) {
+      // First tap: show genres, do not navigate
+      e.preventDefault();
+      grid.querySelectorAll('.card.tapped').forEach(c => c.classList.remove('tapped'));
+      card.classList.add('tapped');
+    } else {
+      // Second tap: allow navigation, then clean up tapped state
+      setTimeout(() => card.classList.remove('tapped'), 100);
+    }
+  }, true);
+
+  // Tap outside any card: dismiss open overlay
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#grid .card')) {
+      document.querySelectorAll('#grid .card.tapped').forEach(c => c.classList.remove('tapped'));
+    }
+  });
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+document.getElementById('search').addEventListener('input', scheduleLoad);
+
+// ── Refresh modal ─────────────────────────────────────────────────────────────
+function openModal()  { document.getElementById('modal-overlay').classList.add('open'); }
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+function maybeCloseModal(e) { if (e.target === document.getElementById('modal-overlay')) closeModal(); }
+
+async function startRefresh(service) {
+  closeModal();
+  const res = await fetch(`/api/refresh?service=${service}`, { method: 'POST' });
+  const data = await res.json();
+  if (data.error) { alert(data.error); return; }
+  startPolling();
+}
+
+// ── Progress polling ──────────────────────────────────────────────────────────
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(checkStatus, 1500);
+}
+
+async function checkStatus() {
+  const res  = await fetch('/api/status');
+  const data = await res.json();
+
+  const banner = document.getElementById('progress-banner');
+  const bar    = document.getElementById('progress-bar');
+  const label  = document.getElementById('progress-label');
+  const text   = document.getElementById('progress-text');
+
+  if (data.running) {
+    banner.classList.add('visible');
+    bar.style.background = data.service === 'crunchyroll' ? 'var(--cr)' : 'var(--hd)';
+    const pct = data.total > 0 ? Math.round(data.current / data.total * 100) : 0;
+    bar.style.width = pct + '%';
+    const phase = data.phase === 'saving' ? 'Saving' : 'Scraping';
+    const svcLabel = data.service === 'crunchyroll' ? 'Crunchyroll' : 'HiDive';
+    label.textContent = `${phase} ${svcLabel}…`;
+    text.textContent  = `${data.current} / ${data.total}`;
+    if (!pollTimer) startPolling();
+  } else {
+    banner.classList.remove('visible');
+    bar.style.width = '0%';
+    clearInterval(pollTimer);
+    pollTimer = null;
+    if (data.done) {
+      await loadMeta();   // refresh dropdown options with new genres/languages
+      await loadAnime();  // refresh the grid
+    }
+    if (data.error) {
+      alert('Scrape error: ' + data.error);
+    }
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

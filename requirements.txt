@@ -1,0 +1,9 @@
+playwright
+playwright-stealth
+beautifulsoup4
+httpx
+python-dotenv
+lxml
+keyring
+uvicorn[standard]
+fastapi
