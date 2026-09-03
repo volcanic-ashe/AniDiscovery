@@ -8738,3 +8738,5 @@ Traceback (most recent call last):
   File "/home/tephra/AniDiscovery/.venv/lib/python3.12/site-packages/playwright/_impl/_connection.py", line 563, in wrap_api_call
     raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
 playwright._impl._errors.TargetClosedError: Page.evaluate: Target page, context or browser has been closed
+2026-07-10 00:01:16,019  INFO      Database initialized at: anidiscovery.db
+2026-07-10 00:01:16,019  INFO      Starting AniDiscovery at http://localhost:8000
